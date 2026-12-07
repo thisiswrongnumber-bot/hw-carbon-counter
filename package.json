@@ -1,10 +1,9 @@
 {
   "name": "hw-carbon-counter",
   "version": "0.1.0",
-  "private": true,
   "description": "Carbon calculator for live events, using KEITI emission factors (2021-08-02)",
   "scripts": {
     "test": "node --test test/"
   },
-  "license": "UNLICENSED"
+  "license": "MIT"
 }

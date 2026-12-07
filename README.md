@@ -50,6 +50,10 @@ test/calc.test.js           engine tests
 docs/METHOD.md              calculation method (Korean and English)
 ```
 
+## License
+
+MIT, see [LICENSE](LICENSE). Emission factor values are KEITI public data (dataset 15120968) and keep their original attribution.
+
 ## Status
 
 Pre-release, maintained by HW COMPANY (Seoul). Built with Claude Code. Planned next: generator fuel, more waste categories, and a report format aligned with Korean public-sector waste-reduction plan requirements.
