@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HW Carbon Counter · 행사 탄소 계산기</title>
+<style>
+  :root {
+    --ink: #1E2335;
+    --lotus: #7B93D6;
+    --lotus-text: #3D57A6;
+    --fog: #EEF1FA;
+    --line: #D9DEEA;
+    --muted: #6B7185;
+    --neg: #A63D3D;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: Pretendard, "Pretendard Variable", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    color: var(--ink); background: #fff; font-size: 14px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  header.bar {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    padding: 20px 32px 14px; border-bottom: 2px solid var(--ink);
+  }
+  .brand .mark { font-size: 12px; letter-spacing: .32em; font-weight: 700; }
+  .brand h1 { margin: 2px 0 0; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+  .tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    border: 1px solid var(--ink); background: #fff; padding: 6px 12px; cursor: pointer; border-radius: 0;
+  }
+  .btn:hover { background: var(--fog); }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.primary:hover { background: #2E3550; }
+  .btn.ghost { border-color: var(--line); color: var(--muted); }
+  .lang { display: inline-flex; border: 1px solid var(--ink); margin-right: 6px; }
+  .lang button { border: 0; background: #fff; padding: 6px 10px; cursor: pointer; }
+  .lang button.on { background: var(--ink); color: #fff; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40px; padding: 24px 32px 64px; max-width: 1280px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } .summary { position: static !important; } }
+
+  section.block { margin-bottom: 36px; }
+  .block > h2 {
+    display: flex; gap: 12px; align-items: baseline; margin: 0 0 12px; padding-bottom: 6px;
+    font-size: 16px; font-weight: 700; border-bottom: 1px solid var(--ink);
+  }
+  .block > h2 .no { color: var(--lotus-text); font-size: 13px; letter-spacing: .08em; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+
+  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px 16px; }
+  .fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+  .fields label.wide { grid-column: span 2; }
+  input[type=text], input[type=date], input[type=number], select {
+    border: 1px solid var(--line); background: #fff; padding: 7px 9px; border-radius: 0; color: var(--ink); width: 100%;
+  }
+  input:focus, select:focus { outline: 2px solid var(--lotus); outline-offset: -1px; border-color: var(--lotus); }
+  input[type=number] { text-align: right; }
+
+  .radio { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 4px; }
+  .radio label { display: flex; gap: 6px; align-items: center; color: var(--ink); font-size: 14px; flex-direction: row; }
+
+  table.grid { width: 100%; border-collapse: collapse; }
+  table.grid th {
+    text-align: left; font-size: 12px; font-weight: 600; color: var(--muted);
+    border-bottom: 1px solid var(--line); padding: 6px 8px;
+  }
+  table.grid td { border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: middle; }
+  table.grid th.r, table.grid td.r { text-align: right; }
+  table.grid td.out { color: var(--muted); white-space: nowrap; }
+  table.grid td.out.pos { color: var(--lotus-text); font-weight: 600; }
+  table.grid td.out.neg { color: var(--neg); font-weight: 600; }
+  .del { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 2px 6px; }
+  .del:hover { color: var(--neg); }
+  .add { margin-top: 10px; }
+  col.c-sel { width: 30%; } col.c-route { width: 18%; } col.c-num { width: 16%; } col.c-out { width: 14%; } col.c-del { width: 36px; }
+
+  .summary { position: sticky; top: 16px; align-self: start; }
+  .summary .head { font-size: 12px; letter-spacing: .24em; font-weight: 700; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+  .kpi { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .kpi .label { font-size: 12.5px; color: var(--muted); }
+  .kpi .value { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+  .kpi .value small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
+  .kpi .sub { font-size: 12.5px; color: var(--muted); }
+  .kpi.accent .value { color: var(--lotus-text); }
+  .kpi.accent .value.neg { color: var(--neg); }
+  .breakdown { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  .breakdown td { padding: 5px 0; border-bottom: 1px dotted var(--line); }
+  .breakdown td.r { text-align: right; }
+  .breakdown tr.group td { padding-top: 12px; font-weight: 700; border-bottom: 1px solid var(--ink); font-size: 12px; letter-spacing: .04em; }
+  .note { margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .saved { font-size: 12px; color: var(--muted); min-height: 18px; }
+
+  details.src { border-top: 1px solid var(--ink); padding-top: 10px; }
+  details.src summary { cursor: pointer; font-weight: 700; font-size: 15px; }
+  details.src table { margin-top: 12px; font-size: 12.5px; }
+  .method { font-size: 13px; padding-left: 18px; margin: 12px 0; }
+  .method li { margin-bottom: 6px; }
+
+  footer.foot { padding: 16px 32px 32px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); max-width: 1280px; }
+
+  /* Printed report (A4). Hidden on screen. */
+  #report { display: none; }
+  @page { size: A4; margin: 16mm 14mm; }
+  @media print {
+    header.bar, main, footer.foot { display: none !important; }
+    #report { display: block; font-size: 10.5pt; }
+    #report h1 { font-size: 18pt; margin: 0 0 2pt; }
+    #report .mark { font-size: 8pt; letter-spacing: .3em; font-weight: 700; }
+    #report .meta { color: var(--muted); margin-bottom: 10pt; }
+    #report .rule { border-bottom: 1.5pt solid var(--ink); margin: 6pt 0 10pt; }
+    #report h2 { font-size: 11.5pt; margin: 14pt 0 4pt; border-bottom: .75pt solid var(--ink); padding-bottom: 2pt; }
+    #report table { width: 100%; border-collapse: collapse; }
+    #report th, #report td { border-bottom: .5pt solid var(--line); padding: 3pt 4pt; text-align: left; }
+    #report th { font-size: 8.5pt; color: var(--muted); font-weight: 600; }
+    #report .r { text-align: right; }
+    #report .kpis { display: flex; gap: 14pt; margin: 4pt 0 6pt; }
+    #report .kpis div { flex: 1; border-top: 1pt solid var(--ink); padding-top: 4pt; }
+    #report .kpis b { display: block; font-size: 15pt; }
+    #report .kpis span { font-size: 8.5pt; color: var(--muted); }
+    #report .small { font-size: 8.5pt; color: var(--muted); }
+  }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">
+    <div class="mark">HW CARBON COUNTER</div>
+    <h1 data-i18n="title">행사 탄소 계산기</h1>
+  </div>
+  <div class="tools">
+    <span class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="ko" class="on">KO</button>
+      <button type="button" data-lang="en">EN</button>
+    </span>
+    <button type="button" class="btn ghost" id="btnSample" data-i18n="sample">예시 불러오기</button>
+    <button type="button" class="btn" id="btnOpen" data-i18n="open">파일 열기</button>
+    <button type="button" class="btn" id="btnSave" data-i18n="save">파일 저장</button>
+    <button type="button" class="btn" id="btnCsv" data-i18n="csv">CSV 내보내기</button>
+    <button type="button" class="btn primary" id="btnPrint" data-i18n="print">보고서 인쇄</button>
+    <button type="button" class="btn ghost" id="btnReset" data-i18n="reset">새 행사</button>
+    <input type="file" id="fileInput" accept="application/json,.json" hidden>
+  </div>
+</header>
+
+<main>
+  <div class="inputs">
+    <section class="block">
+      <h2><span class="no">01</span><span data-i18n="s1">행사 정보</span></h2>
+      <div class="fields">
+        <label class="wide"><span data-i18n="eventName">행사명</span><input type="text" id="evName"></label>
+        <label><span data-i18n="venue">장소</span><input type="text" id="evVenue"></label>
+        <label><span data-i18n="attendees">관객 수 (명)</span><input type="number" id="evAttendees" min="0" step="1"></label>
+        <label><span data-i18n="start">시작일</span><input type="date" id="evStart"></label>
+        <label><span data-i18n="end">종료일</span><input type="date" id="evEnd"></label>
+      </div>
+      <div style="margin-top:16px">
+        <div class="hint" data-i18n="baselineHint">기준 시나리오: 분리배출 없이 종량제 봉투로 배출했다면 어떻게 처리됐을지. 저감량은 이 기준과 비교해 계산함.</div>
+        <div class="radio">
+          <label><input type="radio" name="baseline" value="incinerate" checked><span data-i18n="baseIncin">소각 (수도권 등 소각 처리 지역)</span></label>
+          <label><input type="radio" name="baseline" value="landfill"><span data-i18n="baseLandfill">매립 (매립 처리 지역)</span></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2><span class="no">02</span><span data-i18n="s2">폐기물 측정</span></h2>
+      <p class="hint" data-i18n="s2hint">현장에서 계량한 무게(kg)와 실제 처리 방법을 입력. 같은 품목이라도 처리 방법이 다르면 행을 나눠 입력.</p>
+      <table class="grid">
+        <colgroup><col class="c-sel"><col class="c-route"><col class="c-num"><col class="c-out"><col class="c-out"><col class="c-del"></colgroup>
+        <thead><tr>
+          <th data-i18n="colItem">품목</th><th data-i18n="colRoute">처리</th>
+          <th class="r" data-i18n="colKg">무게 kg</th><th class="r" data-i18n="colEmit">배출 kgCO₂e</th>
+          <th class="r" data-i18n="colReduce">저감 kgCO₂e</th><th></th>
+        </tr></thead>
+        <tbody id="wasteBody"></tbody>
+      </table>
+      <button type="button" class="btn add" id="addWaste" data-i18n="addRow">+ 행 추가</button>
+    </section>
+
+    <section class="block">
+      <h2><span class="no">03</span><span data-i18n="s3">일회용품 대체</span></h2>
+      <p class="hint" data-i18n="s3hint">다회용 컵·워터 스테이션으로 쓰지 않게 된 일회용품. 개당 무게는 실제 제품을 저울로 잰 값만 입력.</p>
+      <table class="grid">
+        <colgroup><col class="c-sel"><col class="c-num"><col class="c-num"><col class="c-out"><col class="c-del"></colgroup>
+        <thead><tr>
+          <th data-i18n="colItem">품목</th><th class="r" data-i18n="colCount">개수</th>
+          <th class="r" data-i18n="colUnitG">개당 무게 g</th><th class="r" data-i18n="colAvoided">회피 kgCO₂e</th><th></th>
+        </tr></thead>
+        <tbody id="reuseBody"></tbody>
+      </table>
+      <button type="button" class="btn add" id="addReuse" data-i18n="addRow">+ 행 추가</button>
+      <div class="fields" style="margin-top:16px">
+        <label><span data-i18n="washKwh">세척 전력 (kWh)</span><input type="number" id="washKwh" min="0" step="any"></label>
+        <label><span data-i18n="washM3">세척 용수 (m³)</span><input type="number" id="washM3" min="0" step="any"></label>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2><span class="no">04</span><span data-i18n="s4">에너지·운송</span></h2>
+      <div class="fields">
+        <label><span data-i18n="elecKwh">행사 전력 사용량 (kWh)</span><input type="number" id="elecKwh" min="0" step="any"></label>
+        <label><span data-i18n="km">처리시설까지 운송 거리 (km)</span><input type="number" id="haulKm" min="0" step="any"></label>
+      </div>
+      <p class="hint" style="margin-top:8px" data-i18n="s4hint">운송은 측정한 폐기물 전체 무게 × 거리(트럭, ton·km)로 계산. 발전기 연료는 아직 포함하지 않음.</p>
+    </section>
+
+    <section class="block">
+      <details class="src" id="srcBox">
+        <summary data-i18n="s5">계산 방법과 계수 출처</summary>
+        <ul class="method">
+          <li data-i18n="m1">계수: 한국환경산업기술원 「환경성적표지 평가계수」(2021. 8. 2. 제정) 탄소발자국(kg CO₂ eq.), 공공데이터포털 15120968. 원본 파일에서 직접 추출.</li>
+          <li data-i18n="m2">폐기물 저감량 = 같은 무게를 기준 시나리오로 처리했을 때의 배출 − 실제 처리 방법의 배출. 재활용으로 대체되는 원료 생산은 빼지 않는 보수적 산정.</li>
+          <li data-i18n="m3">일회용품 대체 = 개수 × 실측 개당 무게 × (소재 생산 계수 + 기준 시나리오 처리 계수) − 세척 전력·용수 배출.</li>
+          <li data-i18n="m4">골판지의 소각·매립은 평가계수 표에 별도 항목이 없어 폐지 계수를 적용. 종이컵은 해당 소재 계수가 없어 품목에서 제외.</li>
+          <li data-i18n="m5">총 배출량 = 실제 폐기물 처리 + 세척 + 행사 전력 + 폐기물 운송.</li>
+        </ul>
+        <table class="grid">
+          <thead><tr>
+            <th>ID</th><th data-i18n="fGroup">구분</th><th data-i18n="fName">항목</th>
+            <th data-i18n="fUnit">단위</th><th class="r">kgCO₂e</th>
+          </tr></thead>
+          <tbody id="factorBody"></tbody>
+        </table>
+      </details>
+    </section>
+  </div>
+
+  <aside class="summary" aria-live="polite">
+    <div class="head">RESULT</div>
+    <div class="kpi">
+      <div class="label" data-i18n="kFoot">총 배출량</div>
+      <div class="value num" id="kFoot">0<small>kgCO₂e</small></div>
+      <div class="sub num" id="kFootPer"></div>
+    </div>
+    <div class="kpi accent">
+      <div class="label" data-i18n="kRed">기준 대비 저감량</div>
+      <div class="value num" id="kRed">0<small>kgCO₂e</small></div>
+      <div class="sub num" id="kRedPer"></div>
+    </div>
+    <div class="kpi">
+      <div class="label" data-i18n="kDiv">재활용 비율 (무게 기준)</div>
+      <div class="value num" id="kDiv">0<small>%</small></div>
+      <div class="sub num" id="kDivSub"></div>
+    </div>
+    <table class="breakdown num" id="breakdown"></table>
+    <div class="note" data-i18n="kNote">kgCO₂e = 이산화탄소 환산 킬로그램. 1,000 kgCO₂e = 1 tCO₂e.</div>
+    <div class="saved" id="saved"></div>
+  </aside>
+</main>
+
+<footer class="foot">
+  <span data-i18n="foot">HW COMPANY · 계수 출처 한국환경산업기술원 환경성적표지 평가계수(2021. 8. 2.) · 입력값은 이 브라우저에만 저장됨</span>
+</footer>
+
+<div id="report"></div>
+
+<script src="src/factors.js"></script>
+<script src="src/calc.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = window.HWCarbon;
+  var STORE = 'hw-carbon-counter:v1';
+
+  var T = {
+    ko: {
+      title: '행사 탄소 계산기', sample: '예시 불러오기', open: '파일 열기', save: '파일 저장', csv: 'CSV 내보내기',
+      print: '보고서 인쇄', reset: '새 행사', s1: '행사 정보', eventName: '행사명', venue: '장소',
+      attendees: '관객 수 (명)', start: '시작일', end: '종료일',
+      baselineHint: '기준 시나리오: 분리배출 없이 종량제 봉투로 배출했다면 어떻게 처리됐을지. 저감량은 이 기준과 비교해 계산함.',
+      baseIncin: '소각 (수도권 등 소각 처리 지역)', baseLandfill: '매립 (매립 처리 지역)',
+      s2: '폐기물 측정', s2hint: '현장에서 계량한 무게(kg)와 실제 처리 방법을 입력. 같은 품목이라도 처리 방법이 다르면 행을 나눠 입력.',
+      colItem: '품목', colRoute: '처리', colKg: '무게 kg', colEmit: '배출 kgCO₂e', colReduce: '저감 kgCO₂e',
+      addRow: '+ 행 추가', s3: '일회용품 대체',
+      s3hint: '다회용 컵·워터 스테이션으로 쓰지 않게 된 일회용품. 개당 무게는 실제 제품을 저울로 잰 값만 입력.',
+      colCount: '개수', colUnitG: '개당 무게 g', colAvoided: '회피 kgCO₂e',
+      washKwh: '세척 전력 (kWh)', washM3: '세척 용수 (m³)', s4: '에너지·운송',
+      elecKwh: '행사 전력 사용량 (kWh)', km: '처리시설까지 운송 거리 (km)',
+      s4hint: '운송은 측정한 폐기물 전체 무게 × 거리(트럭, ton·km)로 계산. 발전기 연료는 아직 포함하지 않음.',
+      s5: '계산 방법과 계수 출처',
+      m1: '계수: 한국환경산업기술원 「환경성적표지 평가계수」(2021. 8. 2. 제정) 탄소발자국(kg CO₂ eq.), 공공데이터포털 15120968. 원본 파일에서 직접 추출.',
+      m2: '폐기물 저감량 = 같은 무게를 기준 시나리오로 처리했을 때의 배출 − 실제 처리 방법의 배출. 재활용으로 대체되는 원료 생산은 빼지 않는 보수적 산정.',
+      m3: '일회용품 대체 = 개수 × 실측 개당 무게 × (소재 생산 계수 + 기준 시나리오 처리 계수) − 세척 전력·용수 배출.',
+      m4: '골판지의 소각·매립은 평가계수 표에 별도 항목이 없어 폐지 계수를 적용. 종이컵은 해당 소재 계수가 없어 품목에서 제외.',
+      m5: '총 배출량 = 실제 폐기물 처리 + 세척 + 행사 전력 + 폐기물 운송.',
+      fGroup: '구분', fName: '항목', fUnit: '단위',
+      kFoot: '총 배출량', kRed: '기준 대비 저감량', kDiv: '재활용 비율 (무게 기준)',
+      kNote: 'kgCO₂e = 이산화탄소 환산 킬로그램. 1,000 kgCO₂e = 1 tCO₂e.',
+      foot: 'HW COMPANY · 계수 출처 한국환경산업기술원 환경성적표지 평가계수(2021. 8. 2.) · 입력값은 이 브라우저에만 저장됨',
+      perHead: '관객 1인당', recycled: '재활용', of: '전체', bEmit: '배출', bRed: '저감',
+      bWaste: '폐기물 처리', bWash: '다회용기 세척', bElec: '행사 전력', bHaul: '폐기물 운송',
+      bSort: '분리배출·재활용', bReuse: '일회용품 대체',
+      savedAt: '자동 저장됨 ', confirmReset: '입력한 내용을 모두 지울까요?',
+      loadFail: '파일을 읽지 못했습니다: ', sampleName: '예시 행사 (수치는 예시)',
+      sampleVenue: '예시 장소',
+      rTitle: '행사 탄소 배출·저감 보고서', rEvent: '행사', rPeriod: '기간', rVenue: '장소', rAtt: '관객',
+      rBase: '기준 시나리오', rWaste: '폐기물 측정 결과', rReuse: '일회용품 대체', rEnergy: '에너지·운송',
+      rFactors: '적용 계수 (한국환경산업기술원 환경성적표지 평가계수, 2021. 8. 2.)', rMade: '작성일',
+      rFactorCol: '적용 계수', rQty: '수량', rWashing: '세척 (전력·용수)',
+      routes: { recycle: '재활용', incinerate: '소각', landfill: '매립' },
+      streams: { plastic: '혼합 플라스틱', metal: '캔·비철금속', paper: '종이', cardboard: '골판지', glass: '유리병', food: '음식물', general: '일반(혼합) 쓰레기' },
+      items: { cup_pet: 'PET 일회용 컵', cup_pp: 'PP 일회용 컵', cup_ps: 'PS 일회용 컵', bottle_pet: 'PET 생수병' },
+      persons: '명'
+    },
+    en: {
+      title: 'Event Carbon Counter', sample: 'Load example', open: 'Open file', save: 'Save file', csv: 'Export CSV',
+      print: 'Print report', reset: 'New event', s1: 'Event', eventName: 'Event name', venue: 'Venue',
+      attendees: 'Attendees', start: 'Start date', end: 'End date',
+      baselineHint: 'Baseline: how the waste would have been treated if it went out unsorted in general-waste bags. Reductions are measured against this baseline.',
+      baseIncin: 'Incineration (e.g. Seoul metropolitan area)', baseLandfill: 'Landfill',
+      s2: 'Measured waste', s2hint: 'Enter the weight measured on site (kg) and how it was actually treated. Split a material into several rows if parts of it went different ways.',
+      colItem: 'Item', colRoute: 'Treatment', colKg: 'Weight kg', colEmit: 'Emissions kgCO₂e', colReduce: 'Reduction kgCO₂e',
+      addRow: '+ Add row', s3: 'Single-use items replaced',
+      s3hint: 'Single-use items that were not used because of reusable cups or water stations. Unit weight must be measured on a scale.',
+      colCount: 'Count', colUnitG: 'Unit weight g', colAvoided: 'Avoided kgCO₂e',
+      washKwh: 'Washing electricity (kWh)', washM3: 'Washing water (m³)', s4: 'Energy and hauling',
+      elecKwh: 'Event electricity (kWh)', km: 'Distance to treatment facility (km)',
+      s4hint: 'Hauling = total measured waste × distance (truck, ton·km). Generator fuel is not included yet.',
+      s5: 'Method and factor sources',
+      m1: 'Factors: KEITI "Environmental Declaration evaluation factors" (enacted 2021-08-02), carbon footprint in kg CO₂ eq., public data portal dataset 15120968. Extracted from the official file.',
+      m2: 'Waste reduction = emissions if the same weight followed the baseline − emissions of the actual treatment. Avoided virgin material is not credited, so the figure is conservative.',
+      m3: 'Single-use replacement = count × measured unit weight × (material production + baseline disposal) − washing electricity and water.',
+      m4: 'The KEITI table has no incineration or landfill row for cardboard, so waste-paper factors are used. Paper cups are excluded because the table has no factor for their material.',
+      m5: 'Total footprint = actual waste treatment + washing + event electricity + hauling.',
+      fGroup: 'Group', fName: 'Item (KEITI)', fUnit: 'Unit',
+      kFoot: 'Total footprint', kRed: 'Reduction vs. baseline', kDiv: 'Recycling rate (by weight)',
+      kNote: 'kgCO₂e = kilograms of CO₂ equivalent. 1,000 kgCO₂e = 1 tCO₂e.',
+      foot: 'HW COMPANY · Factors: KEITI Environmental Declaration evaluation factors (2021-08-02) · Inputs are stored only in this browser',
+      perHead: 'per attendee', recycled: 'recycled', of: 'of', bEmit: 'Emissions', bRed: 'Reductions',
+      bWaste: 'Waste treatment', bWash: 'Washing reusables', bElec: 'Event electricity', bHaul: 'Waste hauling',
+      bSort: 'Sorting and recycling', bReuse: 'Single-use replaced',
+      savedAt: 'Saved automatically ', confirmReset: 'Clear everything you entered?',
+      loadFail: 'Could not read the file: ', sampleName: 'Example event (sample figures)',
+      sampleVenue: 'Example venue',
+      rTitle: 'Event carbon footprint and reduction report', rEvent: 'Event', rPeriod: 'Dates', rVenue: 'Venue', rAtt: 'Attendees',
+      rBase: 'Baseline', rWaste: 'Measured waste', rReuse: 'Single-use items replaced', rEnergy: 'Energy and hauling',
+      rFactors: 'Factors applied (KEITI Environmental Declaration evaluation factors, 2021-08-02)', rMade: 'Prepared',
+      rFactorCol: 'Factor', rQty: 'Quantity', rWashing: 'Washing (electricity, water)',
+      routes: { recycle: 'Recycling', incinerate: 'Incineration', landfill: 'Landfill' },
+      streams: { plastic: 'Mixed plastics', metal: 'Cans / non-ferrous metal', paper: 'Paper', cardboard: 'Cardboard', glass: 'Glass bottles', food: 'Food waste', general: 'Mixed general waste' },
+      items: { cup_pet: 'PET single-use cup', cup_pp: 'PP single-use cup', cup_ps: 'PS single-use cup', bottle_pet: 'PET water bottle' },
+      persons: ''
+    }
+  };
+
+  var lang = 'ko';
+  var state = emptyState();
+
+  function emptyState() {
+    return {
+      version: 1,
+      event: { name: '', venue: '', attendees: '', start: '', end: '' },
+      baseline: 'incinerate',
+      waste: C.STREAMS.map(function (s) { return { stream: s, route: s === 'general' ? 'incinerate' : 'recycle', kg: '' }; }),
+      reuse: [{ item: 'cup_pet', count: '', unitWeightG: '' }],
+      washing: { electricityKwh: '', waterM3: '' },
+      energy: { electricityKwh: '' },
+      transport: { km: '' }
+    };
+  }
+
+  function sampleState() {
+    var t = T[lang];
+    return {
+      version: 1,
+      event: { name: t.sampleName, venue: t.sampleVenue, attendees: '3000', start: '', end: '' },
+      baseline: 'incinerate',
+      waste: [
+        { stream: 'plastic', route: 'recycle', kg: '180' },
+        { stream: 'metal', route: 'recycle', kg: '40' },
+        { stream: 'paper', route: 'recycle', kg: '60' },
+        { stream: 'cardboard', route: 'recycle', kg: '120' },
+        { stream: 'glass', route: 'recycle', kg: '30' },
+        { stream: 'food', route: 'recycle', kg: '150' },
+        { stream: 'general', route: 'incinerate', kg: '400' }
+      ],
+      reuse: [{ item: 'cup_pp', count: '5000', unitWeightG: '' }],
+      washing: { electricityKwh: '', waterM3: '' },
+      energy: { electricityKwh: '1200' },
+      transport: { km: '20' }
+    };
+  }
+
+  // ---------- helpers ----------
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'text') n.textContent = attrs[k];
+      else if (k === 'class') n.className = attrs[k];
+      else n.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { n.appendChild(c); });
+    return n;
+  }
+  function fmt(n, d) {
+    if (d === undefined) d = 1;
+    return Number(n || 0).toLocaleString(lang === 'ko' ? 'ko-KR' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function signed(n) { return (n > 0 ? '+' : '') + fmt(n); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function option(value, label, selected) {
+    var o = el('option', { value: value, text: label });
+    if (selected) o.selected = true;
+    return o;
+  }
+
+  // ---------- rendering ----------
+  function applyLang() {
+    var t = T[lang];
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(function (n) {
+      var key = n.getAttribute('data-i18n');
+      if (typeof t[key] === 'string') n.textContent = t[key];
+    });
+    document.querySelectorAll('.lang button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-lang') === lang);
+    });
+  }
+
+  function renderWaste() {
+    var t = T[lang];
+    var body = $('wasteBody');
+    body.innerHTML = '';
+    state.waste.forEach(function (w, i) {
+      var sSel = el('select', { 'aria-label': t.colItem });
+      C.STREAMS.forEach(function (s) { sSel.appendChild(option(s, t.streams[s], s === w.stream)); });
+      sSel.addEventListener('change', function () {
+        w.stream = sSel.value;
+        if (C.routesFor(w.stream).indexOf(w.route) < 0) w.route = state.baseline;
+        renderWaste(); update();
+      });
+      var rSel = el('select', { 'aria-label': t.colRoute });
+      C.routesFor(w.stream).forEach(function (r) { rSel.appendChild(option(r, t.routes[r], r === w.route)); });
+      rSel.addEventListener('change', function () { w.route = rSel.value; update(); });
+      var kg = el('input', { type: 'number', min: '0', step: 'any', 'aria-label': t.colKg });
+      kg.value = w.kg;
+      kg.addEventListener('input', function () { w.kg = kg.value; update(); });
+      var del = el('button', { type: 'button', class: 'del', 'aria-label': 'delete', text: '×' });
+      del.addEventListener('click', function () { state.waste.splice(i, 1); renderWaste(); update(); });
+      body.appendChild(el('tr', null, [
+        el('td', null, [sSel]), el('td', null, [rSel]), el('td', { class: 'r' }, [kg]),
+        el('td', { class: 'r out num', 'data-out': 'emit' }), el('td', { class: 'r out num', 'data-out': 'red' }),
+        el('td', null, [del])
+      ]));
+    });
+  }
+
+  function renderReuse() {
+    var t = T[lang];
+    var body = $('reuseBody');
+    body.innerHTML = '';
+    state.reuse.forEach(function (r, i) {
+      var iSel = el('select', { 'aria-label': t.colItem });
+      C.ITEMS.forEach(function (it) { iSel.appendChild(option(it, t.items[it], it === r.item)); });
+      iSel.addEventListener('change', function () { r.item = iSel.value; update(); });
+      var count = el('input', { type: 'number', min: '0', step: '1', 'aria-label': t.colCount });
+      count.value = r.count;
+      count.addEventListener('input', function () { r.count = count.value; update(); });
+      var g = el('input', { type: 'number', min: '0', step: 'any', 'aria-label': t.colUnitG });
+      g.value = r.unitWeightG;
+      g.addEventListener('input', function () { r.unitWeightG = g.value; update(); });
+      var del = el('button', { type: 'button', class: 'del', 'aria-label': 'delete', text: '×' });
+      del.addEventListener('click', function () { state.reuse.splice(i, 1); renderReuse(); update(); });
+      body.appendChild(el('tr', null, [
+        el('td', null, [iSel]), el('td', { class: 'r' }, [count]), el('td', { class: 'r' }, [g]),
+        el('td', { class: 'r out num', 'data-out': 'avoid' }), el('td', null, [del])
+      ]));
+    });
+  }
+
+  function renderFactors() {
+    var body = $('factorBody');
+    body.innerHTML = '';
+    C.factors.items.forEach(function (f) {
+      body.appendChild(el('tr', null, [
+        el('td', { text: f.id }), el('td', { text: f.major + ' / ' + f.group }), el('td', { text: f.name }),
+        el('td', { text: f.unit }), el('td', { class: 'r num', text: f.value.toFixed(6) })
+      ]));
+    });
+  }
+
+  function bindStatic() {
+    var ev = state.event;
+    [['evName', 'name'], ['evVenue', 'venue'], ['evAttendees', 'attendees'], ['evStart', 'start'], ['evEnd', 'end']]
+      .forEach(function (p) { $(p[0]).value = ev[p[1]] || ''; });
+    document.querySelectorAll('input[name=baseline]').forEach(function (r) { r.checked = r.value === state.baseline; });
+    $('washKwh').value = state.washing.electricityKwh;
+    $('washM3').value = state.washing.waterM3;
+    $('elecKwh').value = state.energy.electricityKwh;
+    $('haulKm').value = state.transport.km;
+  }
+
+  function renderAll() {
+    applyLang(); bindStatic(); renderWaste(); renderReuse(); renderFactors(); update(true);
+  }
+
+  // ---------- calculation + output ----------
+  var lastResult = null;
+
+  function update(skipSave) {
+    var t = T[lang];
+    var r = C.calculate(state);
+    lastResult = r;
+
+    var wRows = $('wasteBody').querySelectorAll('tr');
+    r.waste.rows.forEach(function (row, i) {
+      var tr = wRows[i]; if (!tr) return;
+      tr.querySelector('[data-out=emit]').textContent = fmt(row.actual);
+      var red = tr.querySelector('[data-out=red]');
+      red.textContent = row.kg ? signed(row.reduction) : '';
+      red.className = 'r out num' + (row.reduction > 0.05 ? ' pos' : row.reduction < -0.05 ? ' neg' : '');
+    });
+    var rRows = $('reuseBody').querySelectorAll('tr');
+    r.reuse.rows.forEach(function (row, i) {
+      var tr = rRows[i]; if (!tr) return;
+      tr.querySelector('[data-out=avoid]').textContent = row.avoided ? fmt(row.avoided) : '';
+    });
+
+    $('kFoot').innerHTML = esc(fmt(r.footprint)) + '<small>kgCO₂e</small>';
+    $('kRed').innerHTML = esc(fmt(r.reduction)) + '<small>kgCO₂e</small>';
+    $('kRed').classList.toggle('neg', r.reduction < 0);
+    $('kDiv').innerHTML = esc(fmt(r.waste.diversionRate * 100)) + '<small>%</small>';
+    $('kDivSub').textContent = !r.waste.totalKg ? ''
+      : lang === 'ko' ? '재활용 ' + fmt(r.waste.recycledKg) + ' kg / 전체 ' + fmt(r.waste.totalKg) + ' kg'
+      : fmt(r.waste.recycledKg) + ' kg recycled of ' + fmt(r.waste.totalKg) + ' kg';
+    $('kFootPer').textContent = r.perAttendee ? t.perHead + ' ' + fmt(r.perAttendee.footprint, 3) + ' kgCO₂e' : '';
+    $('kRedPer').textContent = r.perAttendee ? t.perHead + ' ' + fmt(r.perAttendee.reduction, 3) + ' kgCO₂e' : '';
+
+    var b = $('breakdown');
+    b.innerHTML = '';
+    function row(label, val) { b.appendChild(el('tr', null, [el('td', { text: label }), el('td', { class: 'r', text: fmt(val) })])); }
+    b.appendChild(el('tr', { class: 'group' }, [el('td', { text: t.bEmit }), el('td', { class: 'r', text: 'kgCO₂e' })]));
+    row(t.bWaste, r.waste.actual); row(t.bWash, r.reuse.washing); row(t.bElec, r.energy.emissions); row(t.bHaul, r.transport.emissions);
+    b.appendChild(el('tr', { class: 'group' }, [el('td', { text: t.bRed }), el('td', { class: 'r', text: 'kgCO₂e' })]));
+    row(t.bSort, r.waste.reduction); row(t.bReuse, r.reuse.net);
+
+    if (!skipSave) save();
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ state: state, lang: lang }));
+      var d = new Date();
+      $('saved').textContent = T[lang].savedAt + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    } catch (e) { /* storage may be unavailable on file:// in some browsers */ }
+  }
+
+  function normalize(s) {
+    var base = emptyState();
+    if (!s || typeof s !== 'object') return base;
+    var out = {
+      version: 1,
+      event: Object.assign(base.event, s.event || {}),
+      baseline: C.BASELINES.indexOf(s.baseline) >= 0 ? s.baseline : 'incinerate',
+      waste: Array.isArray(s.waste) ? s.waste.filter(function (w) { return C.STREAMS.indexOf(w.stream) >= 0; }) : base.waste,
+      reuse: Array.isArray(s.reuse) ? s.reuse.filter(function (r) { return C.ITEMS.indexOf(r.item) >= 0; }) : base.reuse,
+      washing: Object.assign(base.washing, s.washing || {}),
+      energy: Object.assign(base.energy, s.energy || {}),
+      transport: Object.assign(base.transport, s.transport || {})
+    };
+    out.waste.forEach(function (w) { if (C.routesFor(w.stream).indexOf(w.route) < 0) w.route = out.baseline; });
+    return out;
+  }
+
+  // ---------- exports ----------
+  function download(name, mime, text) {
+    var blob = new Blob([text], { type: mime });
+    var a = el('a', { href: URL.createObjectURL(blob), download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+  function fileBase() {
+    var n = (state.event.name || 'event').replace(/[\\/:*?"<>|]+/g, '').trim() || 'event';
+    var d = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    return 'HW_carbon_' + n + '_' + d;
+  }
+
+  function toCsv() {
+    var t = T[lang], r = lastResult || C.calculate(state);
+    var lines = [['section', 'item', 'treatment', 'quantity', 'unit', 'factor_id', 'factor_kgCO2e_per_unit', 'emissions_kgCO2e', 'baseline_kgCO2e', 'reduction_kgCO2e']];
+    r.waste.rows.forEach(function (w) {
+      lines.push(['waste', t.streams[w.stream], t.routes[w.route], w.kg, 'kg', w.factorId, w.factor, w.actual, w.baseline, w.reduction]);
+    });
+    r.reuse.rows.forEach(function (u) {
+      lines.push(['single_use_avoided', t.items[u.item], '', u.count, 'ea x ' + u.unitWeightG + ' g', u.productionFactorId + '+' + u.disposalFactorId, u.productionFactor + u.disposalFactor, 0, u.avoided, u.avoided]);
+    });
+    lines.push(['washing', 'electricity', '', r.reuse.washingKwh, 'kWh', 'elec', C.factor('elec').value, r.reuse.washingKwh * C.factor('elec').value, '', '']);
+    lines.push(['washing', 'water', '', r.reuse.washingM3, 'm3', 'sewage', C.factor('sewage').value, r.reuse.washingM3 * C.factor('sewage').value, '', '']);
+    lines.push(['energy', 'electricity', '', r.energy.electricityKwh, 'kWh', 'elec', C.factor('elec').value, r.energy.emissions, '', '']);
+    lines.push(['transport', 'truck', '', r.transport.tonKm, 'ton.km', 'truck', C.factor('truck').value, r.transport.emissions, '', '']);
+    lines.push(['total', '', '', '', '', '', '', r.footprint, '', r.reduction]);
+    return '﻿' + lines.map(function (l) {
+      return l.map(function (c) {
+        var s = typeof c === 'number' ? String(Math.round(c * 1e6) / 1e6) : String(c);
+        return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }).join(',');
+    }).join('\r\n');
+  }
+
+  function buildReport() {
+    var t = T[lang], r = lastResult || C.calculate(state), ev = state.event;
+    var period = [ev.start, ev.end].filter(Boolean).join(' ~ ');
+    var h = [];
+    h.push('<div class="mark">HW CARBON COUNTER</div><h1>' + esc(t.rTitle) + '</h1>');
+    h.push('<div class="meta">' + esc(t.rMade) + ' ' + esc(new Date().toISOString().slice(0, 10)) + '</div><div class="rule"></div>');
+    h.push('<table><tbody>' +
+      '<tr><th>' + esc(t.rEvent) + '</th><td>' + esc(ev.name) + '</td><th>' + esc(t.rPeriod) + '</th><td>' + esc(period) + '</td></tr>' +
+      '<tr><th>' + esc(t.rVenue) + '</th><td>' + esc(ev.venue) + '</td><th>' + esc(t.rAtt) + '</th><td>' + (r.attendees ? esc(fmt(r.attendees, 0)) + esc(t.persons) : '') + '</td></tr>' +
+      '<tr><th>' + esc(t.rBase) + '</th><td colspan="3">' + esc(r.baseline === 'landfill' ? t.baseLandfill : t.baseIncin) + '</td></tr>' +
+      '</tbody></table>');
+    h.push('<div class="kpis">' +
+      '<div><span>' + esc(t.kFoot) + '</span><b>' + esc(fmt(r.footprint)) + ' kgCO₂e</b>' + (r.perAttendee ? '<span>' + esc(t.perHead) + ' ' + esc(fmt(r.perAttendee.footprint, 3)) + '</span>' : '') + '</div>' +
+      '<div><span>' + esc(t.kRed) + '</span><b>' + esc(fmt(r.reduction)) + ' kgCO₂e</b>' + (r.perAttendee ? '<span>' + esc(t.perHead) + ' ' + esc(fmt(r.perAttendee.reduction, 3)) + '</span>' : '') + '</div>' +
+      '<div><span>' + esc(t.kDiv) + '</span><b>' + esc(fmt(r.waste.diversionRate * 100)) + '%</b><span>' + esc(fmt(r.waste.recycledKg)) + ' / ' + esc(fmt(r.waste.totalKg)) + ' kg</span></div>' +
+      '</div>');
+
+    h.push('<h2>' + esc(t.rWaste) + '</h2><table><thead><tr><th>' + esc(t.colItem) + '</th><th>' + esc(t.colRoute) + '</th><th class="r">' + esc(t.colKg) +
+      '</th><th>' + esc(t.rFactorCol) + '</th><th class="r">' + esc(t.colEmit) + '</th><th class="r">' + esc(t.colReduce) + '</th></tr></thead><tbody>');
+    r.waste.rows.filter(function (w) { return w.kg > 0; }).forEach(function (w) {
+      h.push('<tr><td>' + esc(t.streams[w.stream]) + '</td><td>' + esc(t.routes[w.route]) + '</td><td class="r">' + esc(fmt(w.kg)) +
+        '</td><td>' + esc(C.factor(w.factorId).name) + ' ' + esc(w.factor.toFixed(4)) + '</td><td class="r">' + esc(fmt(w.actual)) +
+        '</td><td class="r">' + esc(fmt(w.reduction)) + '</td></tr>');
+    });
+    h.push('</tbody></table>');
+
+    var reuseRows = r.reuse.rows.filter(function (u) { return u.massKg > 0; });
+    if (reuseRows.length || r.reuse.washing) {
+      h.push('<h2>' + esc(t.rReuse) + '</h2><table><thead><tr><th>' + esc(t.colItem) + '</th><th class="r">' + esc(t.colCount) + '</th><th class="r">' +
+        esc(t.colUnitG) + '</th><th class="r">' + esc(t.colAvoided) + '</th></tr></thead><tbody>');
+      reuseRows.forEach(function (u) {
+        h.push('<tr><td>' + esc(t.items[u.item]) + '</td><td class="r">' + esc(fmt(u.count, 0)) + '</td><td class="r">' + esc(fmt(u.unitWeightG)) +
+          '</td><td class="r">' + esc(fmt(u.avoided)) + '</td></tr>');
+      });
+      h.push('<tr><td>' + esc(t.rWashing) + '</td><td class="r">' + esc(fmt(r.reuse.washingKwh)) + ' kWh</td><td class="r">' + esc(fmt(r.reuse.washingM3)) +
+        ' m³</td><td class="r">−' + esc(fmt(r.reuse.washing)) + '</td></tr></tbody></table>');
+    }
+
+    h.push('<h2>' + esc(t.rEnergy) + '</h2><table><tbody>' +
+      '<tr><td>' + esc(t.bElec) + '</td><td class="r">' + esc(fmt(r.energy.electricityKwh)) + ' kWh</td><td class="r">' + esc(fmt(r.energy.emissions)) + ' kgCO₂e</td></tr>' +
+      '<tr><td>' + esc(t.bHaul) + '</td><td class="r">' + esc(fmt(r.transport.tonKm, 2)) + ' ton·km</td><td class="r">' + esc(fmt(r.transport.emissions)) + ' kgCO₂e</td></tr>' +
+      '</tbody></table>');
+
+    var used = {};
+    r.waste.rows.forEach(function (w) { if (w.kg) { used[w.factorId] = 1; used[w.baselineFactorId] = 1; } });
+    r.reuse.rows.forEach(function (u) { if (u.massKg) { used[u.productionFactorId] = 1; used[u.disposalFactorId] = 1; } });
+    if (r.reuse.washingKwh || r.energy.electricityKwh) used.elec = 1;
+    if (r.reuse.washingM3) used.sewage = 1;
+    if (r.transport.tonKm) used.truck = 1;
+    h.push('<h2>' + esc(t.rFactors) + '</h2><table><thead><tr><th>' + esc(t.fGroup) + '</th><th>' + esc(t.fName) + '</th><th>' + esc(t.fUnit) +
+      '</th><th class="r">kgCO₂e</th></tr></thead><tbody>');
+    C.factors.items.filter(function (f) { return used[f.id]; }).forEach(function (f) {
+      h.push('<tr><td>' + esc(f.major + ' / ' + f.group) + '</td><td>' + esc(f.name) + '</td><td>' + esc(f.unit) + '</td><td class="r">' + esc(f.value.toFixed(6)) + '</td></tr>');
+    });
+    h.push('</tbody></table>');
+    h.push('<p class="small">' + esc(t.m2) + ' ' + esc(t.m3) + '</p>');
+    $('report').innerHTML = h.join('');
+  }
+
+  // ---------- events ----------
+  function wire() {
+    document.querySelectorAll('.lang button').forEach(function (b) {
+      b.addEventListener('click', function () { lang = b.getAttribute('data-lang'); renderAll(); save(); });
+    });
+    [['evName', 'name'], ['evVenue', 'venue'], ['evAttendees', 'attendees'], ['evStart', 'start'], ['evEnd', 'end']]
+      .forEach(function (p) { $(p[0]).addEventListener('input', function (e) { state.event[p[1]] = e.target.value; update(); }); });
+    document.querySelectorAll('input[name=baseline]').forEach(function (r) {
+      r.addEventListener('change', function () { state.baseline = r.value; update(); });
+    });
+    $('washKwh').addEventListener('input', function (e) { state.washing.electricityKwh = e.target.value; update(); });
+    $('washM3').addEventListener('input', function (e) { state.washing.waterM3 = e.target.value; update(); });
+    $('elecKwh').addEventListener('input', function (e) { state.energy.electricityKwh = e.target.value; update(); });
+    $('haulKm').addEventListener('input', function (e) { state.transport.km = e.target.value; update(); });
+    $('addWaste').addEventListener('click', function () {
+      state.waste.push({ stream: 'plastic', route: 'recycle', kg: '' }); renderWaste(); update();
+    });
+    $('addReuse').addEventListener('click', function () {
+      state.reuse.push({ item: 'cup_pet', count: '', unitWeightG: '' }); renderReuse(); update();
+    });
+    $('btnSample').addEventListener('click', function () { state = sampleState(); renderAll(); save(); });
+    $('btnReset').addEventListener('click', function () {
+      if (confirm(T[lang].confirmReset)) { state = emptyState(); renderAll(); save(); }
+    });
+    $('btnSave').addEventListener('click', function () {
+      download(fileBase() + '.json', 'application/json', JSON.stringify(state, null, 2));
+    });
+    $('btnCsv').addEventListener('click', function () { download(fileBase() + '.csv', 'text/csv;charset=utf-8', toCsv()); });
+    $('btnOpen').addEventListener('click', function () { $('fileInput').click(); });
+    $('fileInput').addEventListener('change', function (e) {
+      var f = e.target.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        try { state = normalize(JSON.parse(rd.result)); renderAll(); save(); }
+        catch (err) { alert(T[lang].loadFail + err.message); }
+        e.target.value = '';
+      };
+      rd.readAsText(f);
+    });
+    $('btnPrint').addEventListener('click', function () { buildReport(); window.print(); });
+    window.addEventListener('beforeprint', buildReport);
+  }
+
+  // ---------- start ----------
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (saved) { state = normalize(saved.state); if (T[saved.lang]) lang = saved.lang; }
+  } catch (e) { state = emptyState(); }
+  wire();
+  renderAll();
+})();
+</script>
+</body>
+</html>
